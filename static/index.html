@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relay - Food Share App</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root {
+            --primary: #ff6600;
+            --primary-dark: #e55c00;
+            --bg-color: #f7f7f7;
+            --card-bg: #ffffff;
+            --text-main: #333333;
+            --text-muted: #777777;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #333;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .phone-frame {
+            width: 100%;
+            max-width: 420px;
+            height: 90vh;
+            max-height: 850px;
+            background-color: var(--bg-color);
+            border-radius: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.4);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 10px solid #222;
+            position: relative;
+        }
+
+        .app-header {
+            background: linear-gradient(135deg, var(--primary), #ff8533);
+            color: white;
+            padding: 15px 20px;
+            text-align: center;
+            border-bottom-left-radius: 20px;
+            border-bottom-right-radius: 20px;
+            box-shadow: 0 4px 10px rgba(255,102,0,0.2);
+            z-index: 10;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-info { text-align: left; }
+        .app-header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+        .app-header p { margin: 3px 0 0 0; font-size: 12px; opacity: 0.9; }
+
+        .btn-switch {
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            color: white;
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            width: auto;
+            margin: 0;
+        }
+
+        .app-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+            scroll-behavior: smooth;
+        }
+
+        #auth-overlay {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background: #f7f7f7;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 25px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .auth-card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 340px;
+            text-align: left;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .card h3 {
+            margin-top: 0;
+            font-size: 16px;
+            color: var(--text-main);
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 8px;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin-top: 8px;
+            box-sizing: border-box;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            background: #fafafa;
+        }
+
+        input:focus, select:focus { outline: none; border-color: var(--primary); background: #fff; }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            box-sizing: border-box;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .btn-primary { background-color: var(--primary); color: white; box-shadow: 0 4px 12px rgba(255,102,0,0.3); }
+        .btn-primary:hover { background-color: var(--primary-dark); }
+        .btn-secondary { background-color: #2196F3; color: white; }
+        .btn-success { background-color: #2e7d32; color: white; }
+
+        #map { height: 220px; width: 100%; border-radius: 12px; margin-top: 10px; z-index: 1; }
+        .timer { color: #d32f2f; font-weight: bold; }
+
+        .food-item, .delivery-item {
+            background: #fff5ec;
+            padding: 12px;
+            margin-top: 10px;
+            border-radius: 10px;
+            border-left: 4px solid var(--primary);
+            font-size: 13px;
+        }
+        .delivery-item { background: #e3f2fd; border-left-color: #2196F3; }
+        .food-img { width: 100%; height: 120px; object-fit: cover; border-radius: 8px; margin-top: 8px; }
+
+        /* Bottom Nav Bar */
+        .bottom-nav {
+            background: white;
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 0;
+            border-top: 1px solid #eee;
+            box-shadow: 0 -4px 10px rgba(0,0,0,0.03);
+            z-index: 10;
+        }
+
+        .nav-item {
+            text-align: center;
+            font-size: 11px;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-weight: 600;
+            flex: 1;
+        }
+
+        .nav-item.active { color: var(--primary); }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div class="phone-frame">
+        
+        <!-- Opening Authentication / Role Selection Screen -->
+        <div id="auth-overlay">
+            <h1 style="color: var(--primary); margin-bottom: 5px;">Relay 🍲</h1>
+            <p style="color: #666; font-size: 14px; margin-bottom: 20px;">Connecting Surplus Food with Those in Need</p>
+            
+            <div class="auth-card">
+                <h3>👋 Welcome! Choose Your Role</h3>
+                <label style="font-size: 12px; color: #555; font-weight: bold; margin-top: 10px; display: block;">Select User Role:</label>
+                <select id="user_role">
+                    <option value="donor">🍞 Food Donor (Restaurants/Individuals)</option>
+                    <option value="volunteer">🚚 Volunteer / NGO (Deliveries)</option>
+                    <option value="recipient">🏠 Food Recipient (Needy / Shelter)</option>
+                </select>
+
+                <label style="font-size: 12px; color: #555; font-weight: bold; margin-top: 12px; display: block;">User ID / Username:</label>
+                <input type="text" id="auth_username" placeholder="Enter your ID (e.g., 1 or Ali)">
+
+                <button class="btn-primary" style="margin-top: 20px;" onclick="handleLogin()">Get Started</button>
+            </div>
+        </div>
+
+        <!-- Header -->
+        <div class="app-header">
+            <div class="header-info">
+                <h1>Relay 🍲</h1>
+                <p id="user-welcome">Active Session</p>
+            </div>
+            <button class="btn-switch" onclick="showAuthOverlay()">Switch Role</button>
+        </div>
+
+        <!-- Content Area -->
+        <div class="app-content" id="app-content-container">
+            
+            <!-- 1. Home / Donor Screen -->
+            <div class="card" id="home-section">
+                <h3 id="home-title">🚨 Quick Post (Donor View)</h3>
+                <div id="donor-form-container">
+                    <input type="text" id="title" placeholder="Food Title (e.g., Biryani Packets)">
+                    <input type="text" id="quantity" placeholder="Quantity (e.g., 20 boxes)">
+                    <input type="text" id="location" placeholder="Location (e.g., Maskan, Gulshan)">
+                    
+                    <label style="font-size: 12px; color: #555; font-weight: bold; margin-top: 10px; display: block;">Upload Food Photo:</label>
+                    <input type="file" id="food_image" accept="image/*" style="background: white;">
+
+                    <button class="btn-primary" onclick="postFood()">Post Food Instantly</button>
+                </div>
+                <div id="recipient-view-msg" class="hidden">
+                    <p style="font-size: 13px; color: #555;">You are logged in as a <b>Food Recipient</b>. Check the Map tab to view nearby active surplus food available for pickup!</p>
+                </div>
+            </div>
+
+            <!-- 2. Map Section -->
+            <div class="card" id="map-section">
+                <h3>🗺️ Live Spoilage Map</h3>
+                <div id="map"></div>
+                <button class="btn-secondary" style="margin-top: 10px;" onclick="loadFoodData()">Refresh Feed & Map</button>
+                <div id="food-list">Loading feed...</div>
+            </div>
+
+            <!-- 3. Deliveries Section -->
+            <div class="card" id="deliveries-section">
+                <h3>🚚 Delivery Tracker</h3>
+                <button class="btn-secondary" onclick="loadDeliveries()">Refresh Deliveries</button>
+                <div id="delivery-list">View active deliveries here.</div>
+            </div>
+
+            <!-- 4. Profile & Impact Section -->
+            <div class="card" id="profile-section">
+                <h3>👤 User Profile & Impact</h3>
+                <div id="profile-stats">
+                    <p style="font-size: 13px; color: #555;">Loading your impact report...</p>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Bottom Navigation Bar -->
+        <div class="bottom-nav">
+            <div class="nav-item active" onclick="scrollToSection('home-section', this)">🏠 Home</div>
+            <div class="nav-item" onclick="scrollToSection('map-section', this)">📍 Map</div>
+            <div class="nav-item" onclick="scrollToSection('deliveries-section', this)">📦 Deliveries</div>
+            <div class="nav-item" onclick="scrollToSection('profile-section', this)">👤 Profile</div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        const API_URL = "http://127.0.0.1:8000";
+        let currentUserId = null;
+        let currentUserRole = "donor";
+
+        const map = L.map('map').setView([24.885, 67.080], 12);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        let markers = [];
+        let activeIntervals = [];
+
+        function showAuthOverlay() {
+            document.getElementById("auth-overlay").classList.remove("hidden");
+        }
+
+        function handleLogin() {
+            const usernameVal = document.getElementById("auth_username").value;
+            currentUserRole = document.getElementById("user_role").value;
+
+            if(!usernameVal) {
+                alert("Please enter a User ID or Name.");
+                return;
+            }
+
+            currentUserId = parseInt(usernameVal) || 1;
+            
+            let roleDisplayName = "Food Donor";
+            if(currentUserRole === "volunteer") roleDisplayName = "Volunteer / NGO";
+            if(currentUserRole === "recipient") roleDisplayName = "Food Recipient";
+
+            document.getElementById("user-welcome").textContent = `${usernameVal} (${roleDisplayName})`;
+
+            if(currentUserRole === "recipient") {
+                document.getElementById("home-title").textContent = "🏠 Recipient Dashboard";
+                document.getElementById("donor-form-container").classList.add("hidden");
+                document.getElementById("recipient-view-msg").classList.remove("hidden");
+            } else {
+                document.getElementById("home-title").textContent = "🚨 Quick Post (Donor View)";
+                document.getElementById("donor-form-container").classList.remove("hidden");
+                document.getElementById("recipient-view-msg").classList.add("hidden");
+            }
+
+            document.getElementById("auth-overlay").classList.add("hidden");
+            
+            setTimeout(() => { map.invalidateSize(); }, 200);
+
+            loadFoodData();
+            loadDeliveries();
+            loadUserProfile();
+        }
+
+        function scrollToSection(sectionId, element) {
+            document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+            element.classList.add('active');
+
+            const targetElement = document.getElementById(sectionId);
+            const container = document.getElementById('app-content-container');
+            
+            container.scrollTo({
+                top: targetElement.offsetTop - 15,
+                behavior: 'smooth'
+            });
+
+            if(sectionId === 'map-section') {
+                setTimeout(() => { map.invalidateSize(); }, 200);
+            }
+            if(sectionId === 'profile-section') {
+                loadUserProfile();
+            }
+        }
+
+        async function getCoordinatesFromAddress(addressStr) {
+            try {
+                const query = encodeURIComponent(addressStr + ", Karachi, Pakistan");
+                const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${query}&limit=1`);
+                const data = await res.json();
+                if (data && data.length > 0) {
+                    return [parseFloat(data[0].lat), parseFloat(data[0].lon)];
+                }
+            } catch (e) {
+                console.error("Geocoding error", e);
+            }
+            return [24.8607 + (Math.random() - 0.5) * 0.05, 67.0011 + (Math.random() - 0.5) * 0.05];
+        }
+
+        async function loadFoodData() {
+            const res = await fetch(`${API_URL}/food/`);
+            const items = await res.json();
+            const listDiv = document.getElementById("food-list");
+
+            markers.forEach(marker => map.removeLayer(marker));
+            markers = [];
+            activeIntervals.forEach(interval => clearInterval(interval));
+            activeIntervals = [];
+
+            if(items.length === 0) {
+                listDiv.innerHTML = "<p>No active food listings.</p>";
+                return;
+            }
+
+            listDiv.innerHTML = items.map((item) => `
+                <div class="food-item">
+                    <strong>${item.title}</strong> (${item.quantity})<br>
+                    📍 ${item.location}<br>
+                    🤖 <b>AI Category:</b> ${item.ai_category || 'N/A'}<br>
+                    🛡️ <b>Safety:</b> <span style="color: #2e7d32;">${item.safety_score || 'N/A'}</span><br>
+                    ⏳ Spoilage Countdown: <span class="timer" id="timer-${item.id}">Loading...</span><br>
+                    <small>Status: <b>${item.status}</b></small><br>
+                    ${item.image_url ? `<img src="${API_URL}${item.image_url}" class="food-img">` : ''}
+                    ${item.status === 'available' && currentUserRole !== 'recipient' ? `<button class="btn-primary" style="margin-top:5px; padding:8px;" onclick="claimFood(${item.id})">Claim Delivery</button>` : ''}
+                </div>
+            `).join('');
+
+            for (const item of items) {
+                const latLng = await getCoordinatesFromAddress(item.location);
+                const marker = L.marker(latLng).addTo(map)
+                    .bindPopup(`<b>${item.title}</b><br>${item.quantity}<br>${item.location}`);
+                markers.push(marker);
+
+                const uniqueSeconds = 7200 + ((item.id * 1337) % 10800);
+                startCountdown(`timer-${item.id}`, uniqueSeconds);
+            }
+        }
+
+        function startCountdown(elementId, durationSeconds) {
+            let timer = durationSeconds;
+            function updateTimer() {
+                let h = Math.floor(timer / 3600);
+                let m = Math.floor((timer % 3600) / 60);
+                let s = timer % 60;
+                const el = document.getElementById(elementId);
+                if(el) el.textContent = `${h}h ${m}m ${s}s remaining`;
+                if(timer > 0) timer--;
+            }
+            updateTimer();
+            const interval = setInterval(updateTimer, 1000);
+            activeIntervals.push(interval);
+        }
+
+        async function postFood() {
+            if(currentUserRole === 'recipient') {
+                alert("Recipients cannot post food listings.");
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append("title", document.getElementById("title").value);
+            formData.append("quantity", document.getElementById("quantity").value);
+            formData.append("location", document.getElementById("location").value);
+            formData.append("donor_id", currentUserId);
+
+            const imageInput = document.getElementById("food_image");
+            if(imageInput.files[0]) {
+                formData.append("image", imageInput.files[0]);
+            }
+
+            const res = await fetch(`${API_URL}/food/`, {
+                method: "POST",
+                body: formData
+            });
+
+            if(res.ok) {
+                alert("Food posted successfully with image & AI tags!");
+                document.getElementById("title").value = "";
+                document.getElementById("quantity").value = "";
+                document.getElementById("location").value = "";
+                document.getElementById("food_image").value = "";
+                loadFoodData();
+            } else {
+                alert("Error posting food.");
+            }
+        }
+
+        async function claimFood(foodId) {
+            const data = {
+                food_item_id: foodId,
+                volunteer_id: currentUserId,
+                delivery_status: "assigned"
+            };
+
+            const res = await fetch(`${API_URL}/deliveries/`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+
+            if(res.ok) {
+                alert("Delivery claimed successfully!");
+                loadFoodData();
+                loadDeliveries();
+            } else {
+                alert("Failed to claim delivery.");
+            }
+        }
+
+        async function loadDeliveries() {
+            const res = await fetch(`${API_URL}/deliveries/`);
+            const deliveries = await res.json();
+            const listDiv = document.getElementById("delivery-list");
+            
+            if(deliveries.length === 0) {
+                listDiv.innerHTML = "<p>No active deliveries.</p>";
+                return;
+            }
+
+            listDiv.innerHTML = deliveries.map(d => `
+                <div class="delivery-item">
+                    <strong>Delivery #${d.id}</strong> (Food ID: ${d.food_item_id})<br>
+                    <small>Status: <b>${d.delivery_status}</b></small><br>
+                    ${currentUserRole !== 'recipient' ? `
+                        <button class="btn-primary" style="background:#ff9800; padding:6px; margin-top:5px;" onclick="updateStatus(${d.id}, 'picked_up')">Mark Picked Up</button>
+                        <button class="btn-success" style="padding:6px; margin-top:5px;" onclick="updateStatus(${d.id}, 'delivered')">Mark Delivered</button>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        async function updateStatus(deliveryId, status) {
+            const res = await fetch(`${API_URL}/deliveries/${deliveryId}/status?status=${status}`, {
+                method: "PATCH"
+            });
+
+            if(res.ok) {
+                alert(`Status updated to ${status}!`);
+                loadDeliveries();
+                loadFoodData();
+            } else {
+                alert("Failed to update status.");
+            }
+        }
+
+        async function loadUserProfile() {
+            if(!currentUserId) return;
+            const res = await fetch(`${API_URL}/users/${currentUserId}/stats`);
+            const stats = await res.json();
+            const profileDiv = document.getElementById("profile-stats");
+
+            profileDiv.innerHTML = `
+                <p><b>User ID:</b> ${currentUserId}</p>
+                <p><b>Role:</b> ${currentUserRole.toUpperCase()}</p>
+                <hr style="border:0; border-top:1px solid #eee; margin:10px 0;">
+                <p>📦 Total Food Donations Posted: <b>${stats.donations}</b></p>
+                <p>🚚 Successful Deliveries Completed: <b>${stats.deliveries}</b></p>
+            `;
+        }
+    </script>
+</body>
+</html>
